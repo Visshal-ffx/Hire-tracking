@@ -1,0 +1,241 @@
+// =============================================================================
+// HireTrack – Prisma Schema (Task 05: Core 7-Table PostgreSQL Implementation)
+// Aligned with HIRETRACK_MASTER_RULES.md (exact 7 SRS pipeline stages),
+// HireTrack_SRS_V1.0.md, and Task 04 upgrade path (docs/database/*).
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// --- Enums ---
+
+enum UserRole {
+  ADMIN
+  RECRUITER
+  HIRING_MANAGER
+  CANDIDATE
+
+  @@map("user_role")
+}
+
+enum AccountStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+
+  @@map("account_status")
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+
+  @@map("employment_type")
+}
+
+enum JobStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+
+  @@map("job_status")
+}
+
+// Exact 7 mandated stages per HIRETRACK_MASTER_RULES.md §3.E
+enum ApplicationStatus {
+  APPLIED
+  UNDER_REVIEW
+  SHORTLISTED
+  INTERVIEW_SCHEDULED
+  INTERVIEW_COMPLETED
+  SELECTED
+  REJECTED
+
+  @@map("application_status")
+}
+
+enum InterviewType {
+  VIDEO
+  IN_PERSON
+  PHONE
+
+  @@map("interview_type")
+}
+
+enum InterviewStatus {
+  SCHEDULED
+  RESCHEDULED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+
+  @@map("interview_status")
+}
+
+// --- 1. Users Table ---
+model User {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fullName      String        @map("full_name") @db.VarChar(120)
+  email         String        @unique @db.VarChar(255)
+  passwordHash  String        @map("password_hash") @db.VarChar(255)
+  role          UserRole      @default(CANDIDATE)
+  accountStatus AccountStatus @default(ACTIVE) @map("account_status")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Relations
+  candidate      Candidate?
+  jobs           Job[]           @relation("RecruiterJobs")
+  interviews     Interview[]     @relation("RecruiterInterviews")
+  recruiterNotes RecruiterNote[] @relation("RecruiterNotes")
+
+  @@index([role, accountStatus], map: "idx_users_role_status")
+  @@map("users")
+}
+
+// --- 2. Jobs Table ---
+model Job {
+  id                  String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recruiterId         String         @map("recruiter_id") @db.Uuid
+  jobTitle            String         @map("job_title") @db.VarChar(150)
+  department          String         @db.VarChar(100)
+  jobDescription      String         @map("job_description") @db.Text
+  requiredSkills      String[]       @default([]) @map("required_skills")
+  employmentType      EmploymentType @default(FULL_TIME) @map("employment_type")
+  location            String         @db.VarChar(120)
+  salaryMin           Decimal?       @map("salary_min") @db.Decimal(12, 2)
+  salaryMax           Decimal?       @map("salary_max") @db.Decimal(12, 2)
+  experienceRequired  String         @map("experience_required") @db.VarChar(80)
+  jobStatus           JobStatus      @default(DRAFT) @map("job_status")
+  applicationDeadline DateTime?      @map("application_deadline") @db.Date
+  createdAt           DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Relations (RESTRICT prevents deleting a recruiter who owns historical jobs)
+  recruiter    User          @relation("RecruiterJobs", fields: [recruiterId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  applications Application[]
+
+  @@index([recruiterId], map: "idx_jobs_recruiter_id")
+  @@index([jobStatus, applicationDeadline], map: "idx_jobs_status_deadline")
+  @@index([department, location], map: "idx_jobs_dept_location")
+  @@map("jobs")
+}
+
+// --- 3. Candidates Table ---
+model Candidate {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String    @unique @map("user_id") @db.Uuid
+  phone        String?   @db.VarChar(30)
+  dateOfBirth  DateTime? @map("date_of_birth") @db.Date
+  location     String?   @db.VarChar(120)
+  education    String?   @db.Text
+  experience   String?   @db.Text
+  skills       String[]  @default([])
+  portfolioUrl String?   @map("portfolio_url") @db.VarChar(500)
+  linkedinUrl  String?   @map("linkedin_url") @db.VarChar(500)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Relations (1:1 with users)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  applications Application[]
+  resumes      Resume[]
+
+  @@index([location], map: "idx_candidates_location")
+  @@map("candidates")
+}
+
+// --- 4. Applications Table ---
+model Application {
+  id                  String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  jobId               String            @map("job_id") @db.Uuid
+  candidateId         String            @map("candidate_id") @db.Uuid
+  applicationStatus   ApplicationStatus @default(APPLIED) @map("application_status")
+  rejectionReasonCode String?           @map("rejection_reason_code") @db.VarChar(50)
+  appliedAt           DateTime          @default(now()) @map("applied_at") @db.Timestamptz(6)
+  updatedAt           DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Relations (RESTRICT preserves recruitment audit history)
+  job            Job             @relation(fields: [jobId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  candidate      Candidate       @relation(fields: [candidateId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  resumes        Resume[]
+  interviews     Interview[]
+  recruiterNotes RecruiterNote[]
+
+  // Prevent duplicate applications for the same job by the same candidate
+  @@unique([jobId, candidateId], map: "uq_applications_job_candidate")
+  @@index([jobId, applicationStatus], map: "idx_applications_job_status")
+  @@index([candidateId, appliedAt(sort: Desc)], map: "idx_applications_candidate_applied")
+  @@map("applications")
+}
+
+// --- 5. Resumes Table (Metadata + Private Object Storage Reference ONLY) ---
+model Resume {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  candidateId   String   @map("candidate_id") @db.Uuid
+  applicationId String?  @map("application_id") @db.Uuid
+  fileName      String   @map("file_name") @db.VarChar(150)
+  fileUrl       String   @unique @map("file_url") @db.VarChar(500) // Private S3/MinIO object key or controlled ref (never public)
+  fileType      String   @map("file_type") @db.VarChar(100)
+  fileSize      Int      @map("file_size")
+  uploadedAt    DateTime @default(now()) @map("uploaded_at") @db.Timestamptz(6)
+
+  // Relations
+  candidate   Candidate    @relation(fields: [candidateId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  application Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([candidateId, uploadedAt(sort: Desc)], map: "idx_resumes_candidate_id")
+  @@index([applicationId], map: "idx_resumes_application_id")
+  @@map("resumes")
+}
+
+// --- 6. Interviews Table ---
+model Interview {
+  id                  String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicationId       String          @map("application_id") @db.Uuid
+  recruiterId         String          @map("recruiter_id") @db.Uuid
+  interviewDate       DateTime        @map("interview_date") @db.Date
+  interviewTime       String          @map("interview_time") @db.VarChar(20)
+  timezone            String          @default("Asia/Kolkata") @db.VarChar(64)
+  interviewType       InterviewType   @default(VIDEO) @map("interview_type")
+  meetingLink         String?         @map("meeting_link") @db.VarChar(500)
+  interviewStatus     InterviewStatus @default(SCHEDULED) @map("interview_status")
+  interviewerFeedback String?         @map("interviewer_feedback") @db.Text // Internal only — never returned to CANDIDATE
+  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Relations
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  recruiter   User        @relation("RecruiterInterviews", fields: [recruiterId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([applicationId], map: "idx_interviews_application_id")
+  @@index([recruiterId, interviewDate], map: "idx_interviews_recruiter_date")
+  @@index([interviewStatus, interviewDate], map: "idx_interviews_status_date")
+  @@map("interviews")
+}
+
+// --- 7. Recruiter Notes Table (PRIVATE — Never visible to Candidates) ---
+model RecruiterNote {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recruiterId   String   @map("recruiter_id") @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  noteContent   String   @map("note_content") @db.Text
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Relations
+  recruiter   User        @relation("RecruiterNotes", fields: [recruiterId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([applicationId, createdAt(sort: Desc)], map: "idx_recruiter_notes_application_id")
+  @@index([recruiterId], map: "idx_recruiter_notes_recruiter_id")
+  @@map("recruiter_notes")
+}

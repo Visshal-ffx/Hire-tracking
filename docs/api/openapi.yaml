@@ -1,0 +1,492 @@
+openapi: 3.1.0
+info:
+  title: HireTrack Recruitment Management System API
+  version: 1.0.0
+  description: |
+    Planning specification (Task 04) for the HireTrack REST API (`/api/v1`).
+    No endpoints are implemented yet. Enforces HttpOnly cookie JWT + rotating
+    refresh tokens, backend RBAC, strict DTO isolation, and private S3 storage.
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Local Development (planned)
+  - url: https://api.hiretrack.example.com/api/v1
+    description: Production Placeholder (pending DEC-10)
+security:
+  - cookieAuth: []
+tags:
+  - name: Health
+  - name: Auth
+  - name: Users
+  - name: Candidates
+  - name: Jobs
+  - name: Applications
+  - name: Resumes
+  - name: Interviews
+  - name: RecruiterNotes
+  - name: AI
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: ht_access
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: ht_refresh
+  schemas:
+    ApplicationStatus:
+      type: string
+      enum:
+        - APPLIED
+        - UNDER_REVIEW
+        - SHORTLISTED
+        - INTERVIEW_SCHEDULED
+        - INTERVIEW_COMPLETED
+        - SELECTED
+        - REJECTED
+    ErrorResponse:
+      type: object
+      required: [error, meta]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, example: VALIDATION_ERROR }
+            message: { type: string }
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field: { type: string }
+                  issue: { type: string }
+        meta:
+          type: object
+          properties:
+            requestId: { type: string }
+    Pagination:
+      type: object
+      properties:
+        page: { type: integer, minimum: 1 }
+        limit: { type: integer, minimum: 1, maximum: 100 }
+        total: { type: integer }
+        totalPages: { type: integer }
+  responses:
+    Unauthorized:
+      description: Missing or invalid authentication
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Forbidden:
+      description: Insufficient role or record-ownership scope
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    ValidationError:
+      description: Validation or business-rule failure
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+paths:
+  /health:
+    get:
+      tags: [Health]
+      security: []
+      summary: Process liveness check
+      responses:
+        '200': { description: API process healthy }
+  /health/ready:
+    get:
+      tags: [Health]
+      security: []
+      summary: PostgreSQL readiness check
+      responses:
+        '200': { description: Ready }
+        '503': { description: Database unavailable }
+  /auth/register:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Candidate self-registration (CANDIDATE role only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [full_name, email, password, privacy_consent]
+              properties:
+                full_name: { type: string, minLength: 2, maxLength: 120 }
+                email: { type: string, format: email }
+                phone: { type: string }
+                password: { type: string, minLength: 8 }
+                privacy_consent: { type: boolean, const: true }
+      responses:
+        '201': { description: Account created & cookies set }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409': { description: Email already registered }
+  /auth/login:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Authenticate user and issue HttpOnly cookies
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200': { description: Authenticated }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { description: Rate limited }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke refresh token and clear cookies
+      responses:
+        '200': { description: Logged out }
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      security: [{ refreshCookie: [] }]
+      summary: Rotate refresh token and issue new access cookie
+      responses:
+        '200': { description: Tokens rotated }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Request password reset (generic response; email gated by DEC-06)
+      responses:
+        '200': { description: Generic acknowledgement }
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Reset password with single-use token
+      responses:
+        '200': { description: Password updated }
+        '400': { $ref: '#/components/responses/ValidationError' }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Return current user identity, roles, and permissions
+      responses:
+        '200': { description: Current user context }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /users:
+    get:
+      tags: [Users]
+      summary: List users (ADMIN only)
+      responses:
+        '200': { description: Paginated users }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /users/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [Users]
+      summary: Get user (ADMIN or self)
+      responses:
+        '200': { description: User detail }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      tags: [Users]
+      summary: Update user role or status (ADMIN)
+      responses:
+        '200': { description: Updated }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    delete:
+      tags: [Users]
+      summary: Soft-delete user (ADMIN)
+      responses:
+        '200': { description: Soft-deleted }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /candidates:
+    get:
+      tags: [Candidates]
+      summary: Search candidate directory (scoped)
+      responses:
+        '200': { description: Paginated candidates }
+    post:
+      tags: [Candidates]
+      summary: Create candidate record
+      responses:
+        '201': { description: Created }
+        '409': { description: Candidate exists }
+  /candidates/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [Candidates]
+      summary: Get candidate (scoped)
+      responses:
+        '200': { description: Candidate detail }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      tags: [Candidates]
+      summary: Update candidate / profile (self or ADMIN)
+      responses:
+        '200': { description: Updated }
+  /candidates/{id}/profile:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [Candidates]
+      summary: Expanded candidate profile (education, experience, skills, certs)
+      responses:
+        '200': { description: Profile }
+  /candidates/{id}/applications:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [Candidates]
+      summary: Candidate applications (role-safe DTO)
+      responses:
+        '200': { description: Applications list }
+  /candidates/{id}/resumes:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [Resumes]
+      summary: List candidate resumes & version metadata
+      responses:
+        '200': { description: Resumes list }
+  /jobs:
+    get:
+      tags: [Jobs]
+      security: []
+      summary: List published jobs publicly (internal sees scoped drafts/closed)
+      responses:
+        '200': { description: Paginated jobs }
+    post:
+      tags: [Jobs]
+      summary: Create job opening (RECRUITER / ADMIN)
+      responses:
+        '201': { description: Job created }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /jobs/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [Jobs]
+      security: []
+      summary: Job details
+      responses:
+        '200': { description: Job detail }
+    patch:
+      tags: [Jobs]
+      summary: Update / publish / close job (RECRUITER / ADMIN)
+      responses:
+        '200': { description: Updated }
+    delete:
+      tags: [Jobs]
+      summary: Soft-delete / close job (RECRUITER / ADMIN)
+      responses:
+        '200': { description: Closed / soft-deleted }
+  /jobs/{id}/applications:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [Jobs]
+      summary: List applications for job (internal scoped)
+      responses:
+        '200': { description: Job applications }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /applications:
+    post:
+      tags: [Applications]
+      summary: Submit application (CANDIDATE)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [job_id, resume_version_id]
+              properties:
+                job_id: { type: string, format: uuid }
+                resume_version_id: { type: string, format: uuid }
+                cover_note: { type: string }
+      responses:
+        '201': { description: Application submitted }
+        '409': { description: Duplicate application }
+    get:
+      tags: [Applications]
+      summary: List applications (role-scoped)
+      responses:
+        '200': { description: Paginated applications }
+  /applications/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [Applications]
+      summary: Application detail (role-scoped DTO)
+      responses:
+        '200': { description: Application detail }
+    delete:
+      tags: [Applications]
+      summary: Soft-delete application (ADMIN; CANDIDATE gated by DEC-12)
+      responses:
+        '200': { description: Soft-deleted }
+  /applications/{id}/status:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    patch:
+      tags: [Applications]
+      summary: Transition across 7 canonical SRS pipeline stages
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { $ref: '#/components/schemas/ApplicationStatus' }
+                rejection_reason_code: { type: string }
+                internal_note: { type: string }
+      responses:
+        '200': { description: Stage updated }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /applications/{id}/history:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [Applications]
+      summary: Immutable stage transition history
+      responses:
+        '200': { description: History entries }
+  /resumes/upload:
+    post:
+      tags: [Resumes]
+      summary: Upload PDF/DOCX resume (<= 5 MB, private S3/MinIO)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                resume_id: { type: string, format: uuid }
+                title: { type: string }
+                is_primary: { type: boolean }
+      responses:
+        '201': { description: Uploaded & validated }
+        '413': { description: Exceeds 5 MB }
+        '415': { description: Unsupported type or spoofed magic bytes }
+  /resumes/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [Resumes]
+      summary: Metadata + short-lived pre-signed S3 download URL (<=300s)
+      responses:
+        '200': { description: Metadata & signed URL }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    delete:
+      tags: [Resumes]
+      summary: Soft-delete resume (retains application snapshot objects)
+      responses:
+        '200': { description: Soft-deleted }
+  /interviews:
+    post:
+      tags: [Interviews]
+      summary: Schedule interview (soft conflict warning per DEC-07)
+      responses:
+        '201': { description: Scheduled (warnings array included if overlap) }
+    get:
+      tags: [Interviews]
+      summary: List interviews (role-scoped)
+      responses:
+        '200': { description: Interviews list }
+  /interviews/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [Interviews]
+      summary: Interview detail (feedback stripped for CANDIDATE)
+      responses:
+        '200': { description: Interview detail }
+    patch:
+      tags: [Interviews]
+      summary: Reschedule or update interview status
+      responses:
+        '200': { description: Updated }
+    delete:
+      tags: [Interviews]
+      summary: Cancel interview with reason
+      responses:
+        '200': { description: Cancelled }
+  /interviews/{id}/feedback:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [Interviews]
+      summary: Submit internal interview feedback (assigned interviewer)
+      responses:
+        '201': { description: Feedback recorded }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /recruiter-notes:
+    post:
+      tags: [RecruiterNotes]
+      summary: Create internal recruiter note (RECRUITER / ADMIN)
+      responses:
+        '201': { description: Created }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /recruiter-notes/{candidateId}:
+    parameters: [{ name: candidateId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [RecruiterNotes]
+      summary: List internal notes (CANDIDATE always 403)
+      responses:
+        '200': { description: Notes list }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /recruiter-notes/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    patch:
+      tags: [RecruiterNotes]
+      summary: Update note (author or ADMIN)
+      responses:
+        '200': { description: Updated }
+    delete:
+      tags: [RecruiterNotes]
+      summary: Soft-delete note (author or ADMIN)
+      responses:
+        '200': { description: Soft-deleted }
+  /ai/resume-analysis:
+    post:
+      tags: [AI]
+      summary: Analyze resume via xAI Grok API (decision support; gated by AI_FEATURES_ENABLED)
+      responses:
+        '200': { description: Structured JSON analysis }
+        '502': { description: Upstream AI provider error }
+  /ai/skill-extraction:
+    post:
+      tags: [AI]
+      summary: Extract normalized skills from resume/text via Grok
+      responses: { '200': { description: Extracted skills } }
+  /ai/job-analysis:
+    post:
+      tags: [AI]
+      summary: Analyze job description clarity & required skills via Grok
+      responses: { '200': { description: Structured JD analysis } }
+  /ai/candidate-match:
+    post:
+      tags: [AI]
+      summary: Rank candidate-to-job alignment (decision support only)
+      responses: { '200': { description: Match explanation } }
+  /ai/compatibility-score:
+    post:
+      tags: [AI]
+      summary: Resume-to-job compatibility score with rationale
+      responses: { '200': { description: Compatibility score } }
+  /ai/interview-questions:
+    post:
+      tags: [AI]
+      summary: Generate tailored interview questions via Grok
+      responses: { '200': { description: Suggested questions } }
+  /ai/candidate-summary:
+    post:
+      tags: [AI]
+      summary: Summarize candidate profile for recruiters
+      responses: { '200': { description: Concise summary } }

@@ -1,0 +1,43 @@
+# ==============================================================================
+# HireTrack – Local Development Infrastructure (Zero-Cost Docker Blueprint)
+# Spins up PostgreSQL 16 (hiretrack_db) + MinIO (private S3-compatible bucket).
+# Usage:
+#   docker compose -f infra/docker/docker-compose.yml up -d
+# ==============================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: hiretrack-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hiretrack_db
+      POSTGRES_USER: ${POSTGRES_USER:-hiretrack}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME_LOCAL_ONLY}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hiretrack} -d hiretrack_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    container_name: hiretrack-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-CHANGE_ME_MINIO_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-CHANGE_ME_MINIO_PASSWORD}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio_data:/data
+
+volumes:
+  postgres_data:
+  minio_data:

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HireTrack – Task 03 Interactive UI/UX Prototype</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Reviewer Toolbar (temporary Figma alternative controls) -->
+  <header class="proto-bar" aria-label="Prototype Controls">
+    <div class="proto-brand">
+      <span class="logo-mark" style="width:22px;height:22px;font-size:11px;border-radius:5px;">H</span>
+      <span>HireTrack Prototype</span>
+      <span class="proto-pill-tag">Synthetic Data · Figma Alt</span>
+    </div>
+
+    <div class="proto-group" id="screenNav" aria-label="Screen Switcher"></div>
+
+    <div class="proto-spacer"></div>
+
+    <div class="proto-group" aria-label="Viewport Preview">
+      <label for="vpSelect" style="font-size:11px;color:#94A3B8;margin-right:4px;">Viewport</label>
+      <select id="vpSelect" class="proto-select">
+        <option value="vp-1440">Desktop 1440px</option>
+        <option value="vp-1280">Laptop 1280px</option>
+        <option value="vp-768">Tablet 768px</option>
+        <option value="vp-375">Mobile 375px</option>
+      </select>
+    </div>
+
+    <div class="proto-group" aria-label="UI State Simulator">
+      <label for="stateSelect" style="font-size:11px;color:#94A3B8;margin-right:4px;">State</label>
+      <select id="stateSelect" class="proto-select">
+        <option value="default">Default</option>
+        <option value="loading">Loading</option>
+        <option value="empty">Empty</option>
+        <option value="error">Error</option>
+      </select>
+    </div>
+  </header>
+
+  <main class="proto-stage-wrap">
+    <div id="protoFrame" class="proto-frame vp-1440">
+      <div id="appRoot"></div>
+      <div id="overlayRoot"></div>
+    </div>
+  </main>
+
+  <div id="toastRoot" class="toast-container" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
