@@ -5,6 +5,11 @@ All notable changes to documentation, governance, architecture, and (later) appl
 ## [Unreleased] — Pre-Development Phase (No Application Code Yet)
 
 ### Added
+- **2026-12-23 — Toolchain Verification, Build Check & GitHub Repository Sync:**
+  - Verified `node v26.15.1`, `git 2.56.1.windows.2`, `PostgreSQL 16.16` service running (`postgresql-x64-16`), and Docker Desktop installed.
+  - Verified `backend/` (`npm.cmd install`, `prisma validate`, `prisma generate v5.22.0`, `14/14` `node --check`) and `frontend/` (`npm.cmd install`, `tsc --noEmit` 0 errors, `vite build` 2.04s).
+  - Connected `origin` to `https://github.com/Visshal-ffx/Hire-tracking.git`, merged `origin/main` preserving `CNAME` (`auraa.xyz`), pushed `125` files with zero `.env` secrets committed (`0f2c6b4`).
+  - Updated `TASK_TRACKER.md` and `PROJECT_STATUS.md` as end-of-session handoff snapshot.
 - **2026-12-23 — GitHub Pages Landing Page (`index.html`, `site.css`, `.nojekyll`):**
   - Replaced plain `README.md` Jekyll rendering on `visshal-ffx.github.io/Hire-tracking/` with a responsive HTML5 + CSS3 HireTrack landing page matching the design system and linking directly to `./prototype/index.html`.
 - **2026-12-23 — Task 06 (Candidate Portal Development — Full-Stack Code Authored; Live Runtime Blocked):**

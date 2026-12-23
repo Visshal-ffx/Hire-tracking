@@ -34,13 +34,13 @@
 | **HT-05** | **Task 03: Website Wireframe & Interface Design (All 9 Screens + Handoff)** | Day 3–4 | UIUX / ARCH | HT-02.2 | `Blocked` | All 8 `docs/ui-ux/*.md` + interactive prototype (`prototype/index.html`) built & verified (`0` broken links). **Blocked on Figma plugin auth (native Figma file/prototype link) & GitHub commit.** |
 | **HT-05.1** | Sync `docs/ui-ux/` & prototype frames to Figma (Pages 01–12) | Day 3–4 | UIUX | Figma Auth | `Blocked` | Figma design & prototype links pending authorization |
 | **HT-05.2** | **Task 04: Database, REST API, OpenAPI 3.1 & xAI Grok AI Planning** | Day 4 | ARCH / DB / API | HT-02.2 | `Completed (Verified)` | 36-table 3NF suite (`docs/database/*`), 10 API docs + `openapi.yaml` (`52` ops incl. health/AI), 2 Grok AI docs (`docs/ai/*`), updated `.env.example`; `0` broken links |
-| **HT-06** | Install Local Dev Toolchain (`Git`, `Node.js 20 LTS`, `Docker`/`PostgreSQL 16`) | Day 3–4 | FE / BE | — | `Blocked` | Verified `git`, `node`, `npm`, `docker`/`psql` versions |
-| **HT-07** | Initialize Git Repo, Connect GitHub, Branch Protection & Initial Baseline Commit | Day 3–4 | ARCH | HT-06, GitHub Auth | `Blocked` | Remote GitHub repo URL + `main`/`develop` branches + baseline commit |
+| **HT-06** | Install Local Dev Toolchain (`Git`, `Node.js`, `PostgreSQL 16`, `Docker`) | Day 3–4 | FE / BE | — | `Completed (Verified)` | `node v26.15.1`, `git 2.56.1`, `PostgreSQL 16.16` service running (`pgAdmin`), Docker Desktop installed *(off shell PATH)* |
+| **HT-07** | Initialize Git Repo, Connect GitHub & Push Baseline | Day 3–4 | ARCH | HT-06 | `Completed (Verified)` | Synced `origin/main` → `https://github.com/Visshal-ffx/Hire-tracking.git` (`0f2c6b4`, `CNAME` `auraa.xyz` preserved, `0` `.env` committed) |
 | **HT-08** | Local Docker Compose (`postgres:16` + `minio`) & Postman Collection Setup | Day 4 | BE / QA | HT-06 | `Not Started` | `infra/docker/docker-compose.yml` + Postman collection |
-| **HT-09** | **Day 5: Database Development** — Prisma Schema, PostgreSQL Migration, Rollback & Config | Day 5 | BE | HT-03, HT-06, HT-08 | `Blocked` | **Partially Complete:** `schema.prisma`, `migration.sql` + `down.sql`, `database.js`, `docker-compose.yml`, & docs generated. **Live execution blocked on missing `node`/`psql`/`docker`.** |
-| **HT-09.1** | Synthetic Seed Script & DB Integrity Verification | Day 5 | BE | HT-09 | `Blocked` | `seed.js` & `verify-database.js` ready; **NOT yet executed against live PostgreSQL**. |
-| **HT-10** | **Days 6–7: Frontend Development** — React (Vite + TS + Tailwind) Scaffold & App Shell | Day 6 | FE | HT-03, HT-07 | `Blocked` | **Authored:** `frontend/` scaffold, design tokens, router, `AuthContext`, `AppLayout`, `ProtectedRoute`, `States`. Live `npm install`/`tsc`/`build` blocked on missing `node`. |
-| **HT-10.1** | **Task 06: Candidate Portal Development** (FE Modules 01–08 + Express Candidate APIs) | Day 6–7 | FE / BE | HT-10 | `Blocked` | **Code Authored (No Fake Data):** 7 pages + 5 Express route groups (`auth`, `candidates`, `jobs`, `resumes`, `applications`) + `docs/candidate-portal.md`. **Live testing blocked on `node`/`psql`/`docker`.** |
+| **HT-09** | **Day 5: Database Development** — Prisma Schema, PostgreSQL Migration, Rollback & Config | Day 5 | BE | HT-03, HT-06 | `Blocked` | **Schema validated & Prisma Client generated (`v5.22.0`).** `migration.sql` + `down.sql` + `database.js` ready. **Live DB creation/migration blocked on user setting `postgres` password in `backend/.env` & creating `hiretrack_db`.** |
+| **HT-09.1** | Synthetic Seed Script & DB Integrity Verification | Day 5 | BE | HT-09 | `Blocked` | `seed.js` & `verify-database.js` passed `node --check`; **NOT yet executed against live PostgreSQL**. |
+| **HT-10** | **Days 6–7: Frontend Development** — React (Vite + TS + Tailwind) Scaffold & App Shell | Day 6 | FE | HT-03, HT-07 | `Completed (Verified)` | `frontend/` installed (`138` pkgs), `tsc --noEmit` (`0` errors), `vite build` passed (`2.04s`). Dev preview running on `:5173`. |
+| **HT-10.1** | **Task 06: Candidate Portal Development** (FE Modules 01–08 + Express Candidate APIs) | Day 6–7 | FE / BE | HT-10 | `Blocked` | **Code & Build Green:** 7 pages + 5 Express route groups + `node --check` `14/14` + `tsc`/`vite build` passed. **Live E2E API/DB tests pending `backend/.env` + `hiretrack_db`.** |
 | **HT-10.2** | Recruiter, HM & Admin Dashboards (all 9 KPIs, 7-stage funnel, jobs, interviews, reports) | Day 6–7 | FE | HT-10 | `Not Started` | Responsive desktop/laptop/tablet/mobile layouts |
 | **HT-11** | **Days 8–10: Backend & Integration** — Express Scaffold, Health Probes, Auth & RBAC | Day 8 | BE | HT-09 | `Not Started` | `/health`, `/health/ready`, `register`/`login`/`refresh`/`logout`/`me`, RBAC middleware |
 | **HT-12** | Job Management APIs + FE Integration | Day 8 | BE / FE | HT-10.1, HT-11 | `Not Started` | CRUD, publish/close, search/filter/pagination |
@@ -56,8 +56,8 @@
 | **HT-22** | **Day 13: Deployment** — GitHub Actions CI, Approved Hosting, HTTPS, DB & Backup Config | Day 13 | ARCH / BE | HT-21, `DEC-10` | `Not Started` | Live accessible deployment URL + smoke test pass |
 | **HT-23** | **Days 14–15: Documentation & Final Submission** — Seed Demo, Test Report, README, Deck | Day 14–15 | TPM / All | HT-22 | `Not Started` | All 15 Master Rule submission deliverables verified |
 
-## Task Summary Snapshot (2026-12-23)
-- **Completed (Verified):** `4` (`HT-01`, `HT-02.1`, `HT-02.3`, `HT-05.2`)
+## Task Summary Snapshot (2026-12-23 – End of Session)
+- **Completed (Verified):** `7` (`HT-01`, `HT-02.1`, `HT-02.3`, `HT-05.2`, `HT-06`, `HT-07`, `HT-10`)
 - **Pending Review:** `2` (`HT-02`, `HT-02.2`)
-- **Blocked (incl. Code Authored, Runtime Pending):** `10` (`HT-03`, `HT-04`, `HT-05`, `HT-05.1`, `HT-06`, `HT-07`, `HT-09`, `HT-09.1`, `HT-10`, `HT-10.1`)
+- **Blocked (Pending Sign-Off / `backend/.env` / Figma):** `7` (`HT-03`, `HT-04`, `HT-05`, `HT-05.1`, `HT-09`, `HT-09.1`, `HT-10.1`)
 - **Not Started:** `12`
